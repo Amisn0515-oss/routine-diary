@@ -1,6 +1,6 @@
 /* 画面はネット優先（新しい版がすぐ届く）。つながらないときは保存した版を出す */
 const APP='routine-diary-app',FONT='routine-diary-fonts';
-const FILES=['./','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png'];
+const FILES=['./','manifest.webmanifest','cover-180.png','cover-192.png','cover-512.png','cover-round-512.png'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(APP).then(c=>c.addAll(FILES)))});
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch',e=>{
