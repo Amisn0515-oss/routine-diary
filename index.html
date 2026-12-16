@@ -137,8 +137,8 @@ const add=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
 const dk=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
-/* ---- データ：r=ルーティン h=帰宅ステップ c=日付ごとのチェック m=曜日ごとのごはん ---- */
-const blank=()=>({r:[],h:[],c:{},m:{},sound:false,vib:false});
+/* ---- データ：r=ルーティン h=帰宅ステップ c=日付ごとのチェック f=全部できた日 m=曜日ごとのごはん ---- */
+const blank=()=>({r:[],h:[],c:{},f:{},m:{},sound:false,vib:false});
 let S;try{const o=JSON.parse(localStorage.getItem(KEY));S=o&&Array.isArray(o.r)?{...blank(),...o}:blank()}catch(e){S=blank()}
 let undo=null,tt,sort=false,mealDay=new Date().getDay(),draft={},skip={},flowDay=null,last=null,lock=0,seen={},shown=dk(new Date()),edit=null;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){toast('保存できませんでした。ブラウザの設定を確認してください');return false}};
@@ -148,6 +148,10 @@ const list=k=>k==='h'?S.h:S.r.filter(r=>r.days.includes(today().getDay()));
 const has=id=>(S.c[key()]||[]).includes(id);
 const mins=l=>l.reduce((a,i)=>a+(i.min||0),0),span=m=>m<60?`${m}分`:`${Math.floor(m/60)}時間${m%60?m%60+'分':''}`;
 const hm=ms=>{const d=new Date(ms);return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
+/* 全部できた日：その曜日のルーティンが全部済み、帰宅ルーティンは始めた日だけ数に入れる */
+function full(){
+ const k=key(),done=l=>l.every(i=>has(i.id)),h=S.h.some(i=>has(i.id))?S.h:[],l=[...list('r'),...h];
+ if(l.length&&done(l))S.f[k]=1;else delete S.f[k]}
 const total=()=>Object.values(S.c).reduce((a,x)=>a+x.length,0);
 
 /* ---- 絵：すべて朱赤1色＋紙の色 ---- */
@@ -163,7 +167,8 @@ const ICON=[ /* 日〜土のスタンプ */
  '<path d="M24 8c4 9 11 14 11 21a11 11 0 0 1-22 0c0-7 7-12 11-21"/>','<path d="M11 37C9 19 20 11 38 11c0 18-9 28-23 23l10-11-14 14"/>',
  '<path d="m24 8 4.700 10 11 1.400-8 7.600 2 11L24 32.800 14.300 38l2-11-8-7.600 11-1.400z"/>',
  Array.from({length:5},(_,i)=>`<circle cx="24" cy="15" r="6.500" transform="rotate(${i*72} 24 24)"/>`).join('')+`<circle cx="24" cy="24" r="4" fill="${R}"/>`];
-const stamp=(d,on,now)=>on?`<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(${[-9,7,-5,10,-8,5,-11][d]} 24 24)"><circle cx="24" cy="24" r="22.500" fill="${R}"/><circle cx="24" cy="24" r="19.500" fill="none" stroke="${P}" stroke-width="1.300"/><g fill="${P}">${ICON[d]}</g></g></svg>`:`<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21.500" fill="none" stroke="${R}" stroke-width="${now?2.500:1.500}" stroke-dasharray="${now?'none':'3 4'}"/></svg>`;
+const bloom=d=>`<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(${[-9,7,-5,10,-8,5,-11][d]} 24 24)" fill="${R}">${Array.from({length:10},(_,i)=>`<circle cx="24" cy="6.500" r="6.300" transform="rotate(${i*36} 24 24)"/>`).join('')}<circle cx="24" cy="24" r="18"/><circle cx="24" cy="24" r="15.500" fill="${P}"/><g transform="translate(24 24) scale(.78) translate(-24 -24)">${ICON[d].replace(R,P)}</g></g></svg>`;
+const stamp=(d,on,now,all)=>on&&all?bloom(d):on?`<svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(${[-9,7,-5,10,-8,5,-11][d]} 24 24)"><circle cx="24" cy="24" r="22.500" fill="${R}"/><circle cx="24" cy="24" r="19.500" fill="none" stroke="${P}" stroke-width="1.300"/><g fill="${P}">${ICON[d]}</g></g></svg>`:`<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21.500" fill="none" stroke="${R}" stroke-width="${now?2.500:1.500}" stroke-dasharray="${now?'none':'3 4'}"/></svg>`;
 const ring=(id,t,size,c)=>`<defs><path id="${id}" d="M100 100m-77 0a77 77 0 1 1 154 0a77 77 0 1 1-154 0"/></defs><text font-size="${size}" fill="${c}"><textPath href="#${id}" textLength="476">${t}</textPath></text>`;
 const check=on=>on?`<svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="21" fill="${R}"/><path d="m13 23 7 8 14-16" fill="none" stroke="${P}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`:`<svg viewBox="0 0 46 46" aria-hidden="true"><circle cx="23" cy="23" r="20" fill="none" stroke="${R}" stroke-width="2.200"/></svg>`;
 
@@ -239,14 +244,14 @@ function party(k){
  const n=today(),c=list(k).length;
  $('#party').innerHTML=`<div>
  ${seal('rp','ALL DONE ・ ROUTINE DIARY ・ ')}
- <h2 id="pt">${k==='h'?'帰宅ルーティン、完了！':'今日のルーティン、完了！'}</h2><p>${k==='h'?'今日もおつかれさまでした。<br>あとはゆっくり過ごしましょう。':`${c}個すべて完了。おつかれさまでした。`}</p>
+ <h2 id="pt">${k==='h'?'帰宅ルーティン、完了！':'今日のルーティン、完了！'}</h2><p>${k==='h'?'今日もおつかれさまでした。<br>あとはゆっくり過ごしましょう。':`${c}個すべて完了。おつかれさまでした。`}${S.f[key()]?'<br>今日は花のスタンプです。':''}</p>
  <p class="row" style="gap:20px;justify-content:center"><span class="en" style="font-size:30px">${n.getMonth()+1}.${n.getDate()} ${E[n.getDay()]}</span><span>累計 <span class="en" style="font-size:30px">${total()}</span> チェック</span></p><button class="btn" data-a="endParty" data-k="${k}">スタート画面にもどる</button></div>`;
  $('#party').showModal();press($('#party'),120);sound(true);buzz([40,60,40,60,120])}
 /* チェックの共通処理。最後の1つならお祝い画面へ */
 function mark(id,k,el){
  const b=el.getBoundingClientRect(),x=b.left+(k.flow?b.width/2:24),y=b.top+b.height/2,on=!has(id),c=S.c[key()]||[];
  const was=list(k.t).every(i=>has(i.id));
- S.c[key()]=on?[...c,id]:c.filter(i=>i!==id);if(!S.c[key()].length)delete S.c[key()];
+ S.c[key()]=on?[...c,id]:c.filter(i=>i!==id);if(!S.c[key()].length)delete S.c[key()];full();
  undo=null;$('#toast').hidden=true;save();render();
  if(on){burst(x,y,k.flow);if(!was&&list(k.t).every(i=>has(i.id)))setTimeout(()=>{if(!$('#party').open)party(k.t)},still.matches?0:500);else{sound();buzz(25)}}}
 
@@ -259,7 +264,7 @@ menu(){
  const n=today(),d=n.getDay(),mon=add(n,-((d+6)%7)),h=S.h,left=h.filter(i=>!has(i.id)),r=list('r'),rd=r.filter(i=>has(i.id)).length;
  const m=S.m[d]||{},food=t=>FIELD.map(f=>m[t]?.[f]).find((x,i)=>x&&i===1)||FIELD.map(f=>m[t]?.[f]).find(Boolean);
  return `<header class="top"><span class="en num">${n.getDate()}</span><p><span class="en wd">${E[d]}</span>${n.getMonth()+1}月 ${W[d]}曜日</p><a class="btn" href="#set">設定</a></header>
- <button class="week" id="wk" data-a="to" data-p="stamp" aria-label="スタンプ帳を開く">${ORD.map((w,i)=>stamp(w,!!S.c[dk(add(mon,i))]?.length,w===d)).join('')}<b>›</b></button>
+ <button class="week" id="wk" data-a="to" data-p="stamp" aria-label="スタンプ帳を開く">${ORD.map((w,i)=>stamp(w,!!S.c[dk(add(mon,i))]?.length,w===d,S.f[dk(add(mon,i))])).join('')}<b>›</b></button>
  <button class="disc" id="hm" data-a="arrive"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="none" stroke="${R}" stroke-width="1.200"/>${ring('rm','ROUTINE DIARY ・ START ・ ',17,R)}<circle cx="100" cy="100" r="68" fill="none" stroke="${R}" stroke-width="1.200"/></svg><span><b>${!h.length?'はじめる':left.length?'帰宅した':'完了'}</b><small>${!h.length?'帰宅ルーティンを作る':left.length?`${left.length}個${mins(left)?`・約${span(mins(left))}`:''}`:'おつかれさまでした'}</small></span></button>
  <div class="two"><a href="#today">今日のルーティン${r.length?`<span class="en" aria-label="${r.length}個中${rd}個完了">${rd}/${r.length}</span>`:`<small>${S.r.length?'今日はお休みの日':'曜日ごとに決める'}</small>`}</a><a href="#meal">ごはん<small>${['b','d'].map(t=>food(t)?`${TYPE[t]}：${esc(food(t))}`:'').filter(Boolean).join('<br>')||'弁当と夜ご飯を決める'}</small></a></div>`},
 today(){
@@ -269,16 +274,18 @@ today(){
  ${l.length?rows(l,'r')+(done<l.length?'<button class="fill huge" id="st" style="margin-top:18px" data-a="start">1つずつやる</button>':''):`<p style="margin:8px 0 16px">${S.r.length?`${W[d]}曜日に決めたルーティンはありません。`:'洗濯やフェイスパックなど、する曜日を決めるとここに出てきます。'}</p>`}
  <a class="btn huge ${l.length?'':'fill'}" style="font-size:18px;min-height:56px;margin-top:12px" href="#week">曜日ごとの予定を決める</a></section>`},
 stamp(){
- const n=today(),y=n.getFullYear(),mo=n.getMonth(),len=new Date(y,mo+1,0).getDate(),sum=total(),goal=(Math.floor(sum/10)+1)*10;let c=0;
- const days=Array.from({length:len},(_,i)=>{const x=new Date(y,mo,i+1),on=!!S.c[dk(x)]?.length;c+=on;return `<li aria-label="${i+1}日 ${on?'スタンプあり':'スタンプなし'}">${stamp(x.getDay(),on,i+1===n.getDate())}${i+1}</li>`}).join('');
+ const n=today(),y=n.getFullYear(),mo=n.getMonth(),len=new Date(y,mo+1,0).getDate(),sum=total(),goal=(Math.floor(sum/10)+1)*10;let c=0,a=0;
+ const days=Array.from({length:len},(_,i)=>{const x=new Date(y,mo,i+1),on=!!S.c[dk(x)]?.length,all=on&&!!S.f[dk(x)];c+=on;a+=all;return `<li aria-label="${i+1}日 ${all?'全部できた日のスタンプ':on?'スタンプあり':'スタンプなし'}">${stamp(x.getDay(),on,i+1===n.getDate(),all)}${i+1}</li>`}).join('');
  return `${title('STAMPS',5.600)}
- <section class="paper perf"><div class="row sp"><h2>${y}年${mo+1}月</h2><span class="tag">${c}日</span></div>
- <ol class="card7">${ORD.map(w=>`<li aria-hidden="true">${W[w]}</li>`).join('')}${'<li aria-hidden="true"></li>'.repeat((new Date(y,mo,1).getDay()+6)%7)}${days}</ol><p class="small">1日1つでもチェックすると、その日のスタンプが押されます。</p>
+ <section class="paper perf"><div class="row sp"><h2>${y}年${mo+1}月</h2><span class="tag">${c}日${a?`・全部できた日 ${a}日`:''}</span></div>
+ <ol class="card7">${ORD.map(w=>`<li aria-hidden="true">${W[w]}</li>`).join('')}${'<li aria-hidden="true"></li>'.repeat((new Date(y,mo,1).getDay()+6)%7)}${days}</ol><p class="small">1日1つでもチェックするとスタンプが押されます。全部できた日は花の形になります。</p>
  <div class="total"><div><b>累計チェック</b><p class="small">${goal}まであと${goal-sum}</p></div><span class="en">${sum}</span></div></section>`},
 set(){
  return `${title('SETTINGS',7)}
  <section class="paper"><h2>ルーティンの中身</h2><a class="btn huge" style="font-size:18px;min-height:60px;margin:14px 0 10px" href="#home">帰宅ルーティン</a><a class="btn huge" style="font-size:18px;min-height:60px" href="#week">曜日ごとのルーティン</a></section>
- <section class="paper"><h2>音と振動</h2><div class="row" style="margin-top:12px">${[['sound','効果音'],['vib','振動']].map(([k,t])=>`<button id="t-${k}" data-a="tog" data-k="${k}" class="${S[k]?'fill':''}" aria-pressed="${S[k]}">${t} ${S[k]?'オン':'オフ'}</button>`).join('')}</div>${'vibrate'in navigator?'':'<p class="small" style="margin-top:8px">このブラウザは振動に対応していません。</p>'}<p class="small" style="margin-top:8px">オンにすると、タイマーの終わりも知らせます。</p></section>`},
+ <section class="paper"><h2>音と振動</h2><div class="row" style="margin-top:12px">${[['sound','効果音'],['vib','振動']].map(([k,t])=>`<button id="t-${k}" data-a="tog" data-k="${k}" class="${S[k]?'fill':''}" aria-pressed="${S[k]}">${t} ${S[k]?'オン':'オフ'}</button>`).join('')}</div>${'vibrate'in navigator?'':'<p class="small" style="margin-top:8px">このブラウザは振動に対応していません。</p>'}<p class="small" style="margin-top:8px">オンにすると、タイマーの終わりも知らせます。</p></section>
+ <section class="paper"><h2>記録のバックアップ</h2><p class="small" style="margin-top:8px">記録はこの端末の中だけにあります。ときどき書き出して、ファイルを別の場所に保存してください。</p>
+ <button class="huge" id="bx" style="font-size:18px;min-height:60px;margin:14px 0 10px" data-a="backup">記録を書き出す</button><button class="huge" id="bi" style="font-size:18px;min-height:60px" data-a="pick">記録を読み込む</button><input type="file" id="bf" accept=".json,.txt,application/json,text/plain" hidden></section>`},
 week(){
  const d=today().getDay();
  return `${title('MY WEEK',5.6)}
@@ -326,7 +333,32 @@ function editor(t,o,name=''){
  $('#ed').showModal();if(!o&&!name)$('#en').focus()}
 /* 取り消せる変更 */
 function change(fn,msg){const b=JSON.stringify(S);fn();undo=null;const ok=save();if(ok&&msg){undo=b;toast(msg,true)}render()}
+/* バックアップ：読み込むファイルは中身を1つずつ確かめ、知っている形だけを残す */
+let incoming=null;
+const stat=s=>`曜日ごとのルーティン ${s.r.length}個、帰宅ルーティン ${s.h.length}個、スタンプ ${Object.keys(s.c).length}日分`;
+function parse(text){
+ const j=JSON.parse(text),d=j?.app==='routine-diary'?j.data:null,obj=x=>x&&typeof x==='object'&&!Array.isArray(x)?x:{};
+ if(!d||!Array.isArray(d.r)||!Array.isArray(d.h))throw 0;
+ const id=x=>typeof x==='string'&&/^[\w-]{1,40}$/.test(x),day=x=>/^\d{4}-\d\d-\d\d$/.test(x),o=blank();
+ const item=i=>{if(!id(i?.id)||typeof i.name!=='string'||!i.name.trim())throw 0;const n={id:i.id,name:i.name.trim().slice(0,24)};if(Number.isInteger(i.min)&&i.min>=1&&i.min<=180)n.min=i.min;return n};
+ o.h=d.h.map(item);o.r=d.r.map(i=>({...item(i),days:[...new Set(Array.isArray(i.days)?i.days:[])].filter(w=>ORD.includes(w))}));
+ for(const[k,v]of Object.entries(obj(d.c)))if(day(k)&&Array.isArray(v)){const l=[...new Set(v.filter(id))];if(l.length)o.c[k]=l}
+ for(const k of Object.keys(obj(d.f)))if(o.c[k])o.f[k]=1;
+ for(const w of ORD)for(const t of['b','d']){const v=obj(obj(obj(d.m)[w])[t]),n={};for(const f of[...FIELD,'メモ'])if(typeof v[f]==='string'&&v[f])n[f]=v[f].slice(0,f==='メモ'?300:40);if(Object.keys(n).length)(o.m[w]??={})[t]=n}
+ o.sound=d.sound===true;o.vib=d.vib===true;return{data:o,at:day(j.at)?j.at:''}}
+document.addEventListener('change',async e=>{
+ if(e.target.id!=='bf')return;const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{if(f.size>5e6)throw 0;incoming=parse(await f.text())}catch(x){incoming=null;toast('読み込めませんでした。このアプリで書き出したファイルを選んでください');return}
+ $('#ed').innerHTML=`<h2 id="edt">この記録に置き換えますか？</h2><p style="margin-top:14px"><b>読み込む記録${incoming.at?`（${incoming.at.replaceAll('-','/')}に書き出し）`:''}</b><br>${stat(incoming.data)}</p><p style="margin-top:12px"><b>今の記録（なくなります）</b><br>${stat(S)}</p><div class="acts"><button class="fill" data-a="restore">置き換える</button><button data-a="close">やめる</button></div>`;
+ $('#ed').showModal()});
 const A={
+ async backup(){
+  const at=dk(new Date()),name=`routine-diary-${at}.json`,f=new File([JSON.stringify({app:'routine-diary',v:1,at,data:S})],name,{type:'application/json'});
+  /* スマホで使えるときは共有メニュー（「ファイルに保存」など）、それ以外はダウンロード */
+  if(matchMedia('(pointer:coarse)').matches&&navigator.canShare?.({files:[f]}))try{await navigator.share({files:[f]});return}catch(x){if(x.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);toast('書き出しました。ダウンロードを確認してください')},
+ pick(){$('#bf').click()},
+ restore(){if(!incoming)return;const n=incoming.data;incoming=null;$('#ed').close();draft={};change(()=>{S=n},'記録を読み込みました')},
  undo(){if(!undo)return;S=JSON.parse(undo);undo=null;save();$('#toast').hidden=true;render()},
  chk(d,e){mark(d.id,{t:d.t},e)},
  to(d){location.hash=d.p},
@@ -337,7 +369,7 @@ const A={
   const l=list(d.t),n=l.filter(i=>has(i.id)).length+1;
   if(n<l.length){veil(`${seal('rv','DONE ・ ROUTINE DIARY ・ ')}<p>${talk(n,l.length)}</p>`,still.matches?900:1400);lead=1400}
   mark(d.id,{t:d.t,flow:true},e);scrollTo(0,0)},
- back(){if(last&&has(last.id)){S.c[key()]=S.c[key()].filter(i=>i!==last.id);if(!S.c[key()].length)delete S.c[key()];last=null;save();render()}},
+ back(){if(last&&has(last.id)){S.c[key()]=S.c[key()].filter(i=>i!==last.id);if(!S.c[key()].length)delete S.c[key()];full();last=null;save();render()}},
  skip(d){(skip[d.t]??=[]).push(d.id);render();scrollTo(0,0)},
  pause(){if(!T)return;if(T.left!=null){T.end=Date.now()+T.left;T.left=null}else T.left=rest();keepT();render()},
  plus(){if(!T)return;const n=Math.max(0,rest())+6e4;if(T.left!=null)T.left=n;else T.end=Date.now()+n;T.min=Math.max(T.min,Math.ceil(n/6e4));T.rang=false;keepT();clock()},
@@ -369,7 +401,7 @@ $('#party').addEventListener('cancel',e=>{e.preventDefault();A.endParty($('#part
 const enter=()=>{const go=page().startsWith('go-');if(go)flowDay??=new Date();else{T=null;keepT();flowDay=null;last=null;skip={}}sort=false;$('#toast').hidden=true};
 addEventListener('hashchange',()=>{enter();render();scrollTo(0,0)});
 addEventListener('beforeunload',e=>{if(Object.keys(draft).length)e.preventDefault()});
-addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){S=JSON.parse(e.newValue);if(page()!=='meal')render()}});
+addEventListener('storage',e=>{if(e.key===KEY&&e.newValue){S={...blank(),...JSON.parse(e.newValue)};if(page()!=='meal')render()}});
 const tick=()=>{const k=dk(new Date());if(k!==shown&&!flowDay&&!$('dialog[open]')&&page()!=='meal'){shown=k;render()}};
 setInterval(tick,30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 enter();render();
