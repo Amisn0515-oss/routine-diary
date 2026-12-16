@@ -51,11 +51,11 @@ h2{font-size:21px;font-weight:900;line-height:1.35}
 .menu main{min-height:100dvh;grid-template-rows:auto auto 1fr auto;padding-bottom:max(16px,env(safe-area-inset-bottom));gap:12px}
 .top{display:flex;align-items:flex-end;gap:12px}.top .num{font-size:92px;font-stretch:84%;line-height:.76;letter-spacing:-.06em;margin-left:-.03em}
 .top .wd{font-size:30px;display:block;margin-bottom:6px}.top p{flex:1;line-height:1.2}.top .btn{align-self:flex-start;padding:0 18px}
-.week{width:100%;border:0;border-block:1.5px solid var(--red);border-radius:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) auto;gap:5px;padding:8px 0;font-size:14px}.week svg{display:block;width:100%;max-width:44px;margin:auto}.week b{padding-left:4px}
-.disc{overflow:hidden;border:0;border-radius:50%;padding:0;background:var(--paper);color:var(--red);position:relative;width:min(94cqw,46dvh,420px);height:auto;aspect-ratio:1;place-self:center}
-.disc svg{position:absolute;inset:0;width:100%;height:100%}.disc span{position:relative;display:grid;gap:6px;text-align:center;line-height:1.2}.disc b{font-size:min(12.500cqw,6dvh,56px);font-weight:900}.disc small{font-size:15px;font-weight:700}
+.week{width:100%;border:0;border-block:1.5px solid var(--red);border-radius:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) auto;gap:5px;padding:8px 0;font-size:14px}.week svg{display:block;width:100%;max-width:44px;margin:auto}.week b{padding:27px 0 0 4px}.week em{display:block;width:26px;margin:0 auto 5px;font-style:normal;font-weight:700;line-height:22px;text-align:center;border-radius:99px}.week .now em{background:var(--red);color:var(--paper)}
+.disc{overflow:hidden;border:0;border-radius:50%;padding:0;background:var(--paper);color:var(--red);position:relative;width:min(94cqw,46dvh,100dvh - 330px,420px);height:auto;aspect-ratio:1;place-self:center}
+.disc svg{position:absolute;inset:0;width:100%;height:100%}.disc span{position:relative;display:grid;gap:6px;text-align:center;line-height:1.2}.disc b{font-size:min(13.200cqw,5.900dvh,60px);font-weight:900}.disc small{font-size:15px;font-weight:700}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.two a{background:var(--paper);color:inherit;text-decoration:none;border-radius:3px;padding:14px;min-height:104px;display:flex;flex-direction:column;justify-content:space-between;font-size:17px;font-weight:900;line-height:1.35}.two .en{font-size:34px}.two small{font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.two a{background:var(--paper);color:inherit;text-decoration:none;border-radius:3px;padding:14px;min-height:clamp(104px,50dvh - 242px,172px);display:flex;flex-direction:column;justify-content:space-between;font-size:17px;font-weight:900;line-height:1.35}.two .en{font-size:clamp(34px,13dvh - 52px,60px)}.two small{font-size:14px;font-weight:700;overflow-wrap:anywhere}
 /* 進みぐあい */
 .prog{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:14px}
 .say{font-size:21px;font-weight:900;line-height:1.4}
@@ -273,8 +273,8 @@ menu(){
  const n=today(),d=n.getDay(),mon=add(n,-((d+6)%7)),h=S.h,left=h.filter(i=>!has(i.id)),r=list('r'),rd=r.filter(i=>has(i.id)).length;
  const m=S.m[d]||{},food=t=>FIELD.map(f=>m[t]?.[f]).find((x,i)=>x&&i===1)||FIELD.map(f=>m[t]?.[f]).find(Boolean);
  return `<header class="top"><span class="en num">${n.getDate()}</span><p><span class="en wd">${E[d]}</span>${n.getMonth()+1}月 ${W[d]}曜日</p><a class="btn" href="#set">設定</a></header>
- <button class="week" id="wk" data-a="to" data-p="stamp" aria-label="スタンプ帳を開く">${ORD.map((w,i)=>stamp(w,!!S.c[dk(add(mon,i))]?.length,w===d,S.f[dk(add(mon,i))])).join('')}<b>›</b></button>
- <button class="disc" id="hm" data-a="arrive"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="none" stroke="${R}" stroke-width="1.200"/>${ring('rm','ROUTINE DIARY ・ START ・ ',17,R)}<circle cx="100" cy="100" r="68" fill="none" stroke="${R}" stroke-width="1.200"/></svg><span><b>${!h.length?'はじめる':left.length?'帰宅した':'完了'}</b><small>${!h.length?'帰宅ルーティンを作る':left.length?`${left.length}個${mins(left)?`・約${span(mins(left))}`:''}`:'おつかれさまでした'}</small></span></button>
+ <button class="week" id="wk" data-a="to" data-p="stamp" aria-label="スタンプ帳を開く">${ORD.map((w,i)=>`<span class="${w===d?'now':''}"><em>${W[w]}</em>${stamp(w,!!S.c[dk(add(mon,i))]?.length,w===d,S.f[dk(add(mon,i))])}</span>`).join('')}<b>›</b></button>
+ <button class="disc" id="hm" data-a="arrive"><svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="96" fill="none" stroke="${R}" stroke-width="1.200"/>${ring('rm','ROUTINE DIARY ・ START ・ ',14,R)}<circle cx="100" cy="100" r="68" fill="none" stroke="${R}" stroke-width="1.200"/></svg><span><b>${!h.length?'はじめる':left.length?'帰宅した':'完了'}</b><small>${!h.length?'帰宅ルーティンを作る':left.length?`${left.length}個${mins(left)?`・約${span(mins(left))}`:''}`:'おつかれさまでした'}</small></span></button>
  <div class="two"><a href="#today">今日のルーティン${r.length?`<span class="en" aria-label="${r.length}個中${rd}個完了">${rd}/${r.length}</span>`:`<small>${S.r.length?'今日はお休みの日':'曜日ごとに決める'}</small>`}</a><a href="#meal">ごはん<small>${['b','d'].map(t=>food(t)?`${TYPE[t]}：${esc(food(t))}`:'').filter(Boolean).join('<br>')||'弁当と夜ご飯を決める'}</small></a></div>`},
 today(){
  const d=today().getDay(),l=list('r'),done=l.filter(i=>has(i.id)).length;
