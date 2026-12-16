@@ -80,6 +80,9 @@ h2{font-size:21px;font-weight:900;line-height:1.35}
 .days button{padding:0;min-height:54px;border-radius:12px;font-size:18px;flex-direction:column;gap:2px;line-height:1.1}
 .days [aria-pressed=true]{background:var(--red);color:var(--paper)}.days s{width:6px;height:6px;border-radius:50%;background:currentColor}.days s.n{opacity:0}
 .field{display:grid;grid-template-columns:66px minmax(0,1fr);align-items:center}.field.memo{display:block;margin-top:14px}
+.tgl{width:100%;border:0;border-bottom:1.5px solid var(--red);border-radius:0;min-height:64px;padding:8px 0;justify-content:space-between;font-size:18px}
+.tgl i{width:62px;height:36px;flex:none;border:2px solid var(--red);border-radius:99px;position:relative}.tgl i::before{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:var(--red)}
+.tgl[aria-checked=true] i{background:var(--red)}.tgl[aria-checked=true] i::before{background:var(--paper);transform:translateX(26px)}
 .tag{font-size:13px;border:1.5px solid;padding:2px 8px;border-radius:4px}
 .acts{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:16px}
 /* 案内：時間がたつと画面全体が下から朱赤に染まる。同じ紙面を色だけ入れ替えて重ねている */
@@ -94,7 +97,8 @@ h2{font-size:21px;font-weight:900;line-height:1.35}
 .veil{position:fixed;inset:0;z-index:15;background:var(--red);color:var(--paper);display:grid;place-content:center;justify-items:center;gap:22px;text-align:center;font-size:30px;font-weight:900;line-height:1.4;padding:20px}
 .mins{flex:none;font-size:14px}
 dialog{border:0;color:var(--red);padding:0}dialog::backdrop{background:rgb(90 40 110/.5)}
-#ed{background:var(--paper);width:min(440px,calc(100vw - 24px));padding:24px 20px;border-radius:3px;max-height:88dvh;overflow:auto}
+/* 下から出るシート。--kb はキーボードの高さ */
+#ed{background:var(--paper);width:100%;max-width:480px;margin:auto auto var(--kb,0px);padding:26px 20px max(22px,env(safe-area-inset-bottom));border-radius:24px 24px 0 0;max-height:calc(92dvh - var(--kb,0px));overflow:auto;overscroll-behavior:contain}#ed:not([open]){pointer-events:none}
 #ed label{display:block;margin-top:16px}#ed .days{margin:10px 0}.err{min-height:26px;font-size:14px}
 #party{width:100vw;height:100dvh;max-width:none;max-height:none;background:var(--red);color:var(--paper);overflow:hidden auto}
 #party>div{min-height:100%;max-width:440px;margin:auto;padding:28px 20px;display:grid;align-content:center;justify-items:center;gap:16px;text-align:center;position:relative}
@@ -106,6 +110,11 @@ dialog{border:0;color:var(--red);padding:0}dialog::backdrop{background:rgb(90 40
 @media(prefers-reduced-motion:no-preference){
  button:active,.btn:active{transform:scale(.96)}button{transition:transform .12s}
  .bar .new::before{transform-origin:left;animation:pop .5s cubic-bezier(.2,.8,.3,1) backwards}@keyframes pop{from{transform:scaleX(0)}}
+ .tgl i,.tgl i::before{transition:transform .22s cubic-bezier(.3,1.5,.5,1),background .18s}.tgl:active{transform:none}
+ #ed{transition:transform .24s ease-in,display .24s allow-discrete,overlay .24s allow-discrete}#ed:not([open]){transform:translateY(100%)}
+ #ed[open]{animation:rise .36s cubic-bezier(.2,.85,.25,1)}@keyframes rise{from{transform:translateY(100%)}}
+ #ed::backdrop{transition:opacity .24s,display .24s allow-discrete,overlay .24s allow-discrete}#ed:not([open])::backdrop{opacity:0}
+ #ed[open]::backdrop{animation:dim .3s}@keyframes dim{from{opacity:0}}
  .disc svg{animation:spin 40s linear infinite}@keyframes spin{to{transform:rotate(1turn)}}
 }
 </style>
@@ -283,7 +292,7 @@ stamp(){
 set(){
  return `${title('SETTINGS',7)}
  <section class="paper"><h2>ルーティンの中身</h2><a class="btn huge" style="font-size:18px;min-height:60px;margin:14px 0 10px" href="#home">帰宅ルーティン</a><a class="btn huge" style="font-size:18px;min-height:60px" href="#week">曜日ごとのルーティン</a></section>
- <section class="paper"><h2>音と振動</h2><div class="row" style="margin-top:12px">${[['sound','効果音'],['vib','振動']].map(([k,t])=>`<button id="t-${k}" data-a="tog" data-k="${k}" class="${S[k]?'fill':''}" aria-pressed="${S[k]}">${t} ${S[k]?'オン':'オフ'}</button>`).join('')}</div>${'vibrate'in navigator?'':'<p class="small" style="margin-top:8px">このブラウザは振動に対応していません。</p>'}<p class="small" style="margin-top:8px">オンにすると、タイマーの終わりも知らせます。</p></section>
+ <section class="paper"><h2>音と振動</h2><div class="rule" style="margin-top:12px">${[['sound','効果音'],['vib','振動']].map(([k,t])=>`<button id="t-${k}" data-a="tog" data-k="${k}" class="tgl" role="switch" aria-checked="${!!S[k]}">${t}<i></i></button>`).join('')}</div>${'vibrate'in navigator?'':'<p class="small" style="margin-top:8px">このブラウザは振動に対応していません。</p>'}<p class="small" style="margin-top:8px">オンにすると、タイマーの終わりも知らせます。</p></section>
  <section class="paper"><h2>記録のバックアップ</h2><p class="small" style="margin-top:8px">記録はこの端末の中だけにあります。ときどき書き出して、ファイルを別の場所に保存してください。</p>
  <button class="huge" id="bx" style="font-size:18px;min-height:60px;margin:14px 0 10px" data-a="backup">記録を書き出す</button><button class="huge" id="bi" style="font-size:18px;min-height:60px" data-a="pick">記録を読み込む</button><input type="file" id="bf" accept=".json,.txt,application/json,text/plain" hidden></section>`},
 week(){
@@ -325,12 +334,18 @@ function render(){
  if(id&&!$('dialog[open]'))document.getElementById(id)?.focus({preventScroll:true})}
 
 /* ---- 追加・編集 ---- */
+function sheet(){const d=$('#ed');d.showModal();d.scrollTop=0}
+/* キーボードが出たら、シートをその上に逃がす */
+const vv=window.visualViewport,kb=()=>$('#ed').style.setProperty('--kb',(vv.scale>1.05?0:Math.max(0,Math.round(innerHeight-vv.height-vv.offsetTop)))+'px');
+if(vv){vv.addEventListener('resize',kb);vv.addEventListener('scroll',kb)}
+/* 直すところを小さく揺らす */
+const shake=el=>{if(!still.matches)el.animate({transform:[0,-9,8,-6,4,-2,0].map(x=>`translateX(${x}px)`)},{duration:380,easing:'ease-out'})};
 function editor(t,o,name=''){
  edit={t,id:o?.id,days:[...(o?.days||[])]};
  $('#ed').innerHTML=`<form data-f="ed" novalidate><h2 id="edt">${t==='r'?'ルーティン':'帰宅ステップ'}を${o?'編集':'追加'}</h2><label for="en">名前</label><input id="en" maxlength="24" value="${esc(o?.name||name)}" placeholder="${t==='r'?'例：観葉植物の水やり':'例：洗濯物をたたむ'}">
  ${t==='r'?`<p style="margin-top:20px">する曜日（いくつでも）</p><div class="days">${ORD.map(w=>`<button type="button" data-a="eday" data-d="${w}" aria-pressed="${edit.days.includes(w)}" aria-label="${W[w]}曜日">${W[w]}</button>`).join('')}</div>`:''}<label for="em">目安の時間（分）</label><input id="em" type="number" inputmode="numeric" min="1" max="180" step="1" value="${o?o.min||'':TIME[name]||''}" placeholder="空欄ならタイマーなし"><div class="chips" style="margin:10px 0 0">${[1,3,5,10,15,30].map(m=>`<button type="button" data-a="setmin" data-m="${m}" style="padding:0 13px">${m}分</button>`).join('')}</div><p class="err" role="alert"></p>
  <div class="acts" style="margin-top:4px"><button class="fill">${o?'保存':'追加する'}</button><button type="button" data-a="close">やめる</button></div>${o?'<button type="button" class="txt" style="margin-top:10px" data-a="del">削除する</button>':''}</form>`;
- $('#ed').showModal();if(!o&&!name)$('#en').focus()}
+ sheet();if(!o&&!name)$('#en').focus({preventScroll:true})}
 /* 取り消せる変更 */
 function change(fn,msg){const b=JSON.stringify(S);fn();undo=null;const ok=save();if(ok&&msg){undo=b;toast(msg,true)}render()}
 /* バックアップ：読み込むファイルは中身を1つずつ確かめ、知っている形だけを残す */
@@ -350,7 +365,7 @@ document.addEventListener('change',async e=>{
  if(e.target.id!=='bf')return;const f=e.target.files[0];e.target.value='';if(!f)return;
  try{if(f.size>5e6)throw 0;incoming=parse(await f.text())}catch(x){incoming=null;toast('読み込めませんでした。このアプリで書き出したファイルを選んでください');return}
  $('#ed').innerHTML=`<h2 id="edt">この記録に置き換えますか？</h2><p style="margin-top:14px"><b>読み込む記録${incoming.at?`（${incoming.at.replaceAll('-','/')}に書き出し）`:''}</b><br>${stat(incoming.data)}</p><p style="margin-top:12px"><b>今の記録（なくなります）</b><br>${stat(S)}</p><div class="acts"><button class="fill" data-a="restore">置き換える</button><button data-a="close">やめる</button></div>`;
- $('#ed').showModal()});
+ sheet()});
 const A={
  async backup(){
   const at=dk(new Date()),name=`routine-diary-${at}.json`,f=new File([JSON.stringify({app:'routine-diary',v:1,at,data:S})],name,{type:'application/json'});
@@ -376,7 +391,7 @@ const A={
  setmin(d){$('#em').value=d.m},
  unskip(d){skip[d.t]=[];render()},
  endParty(d){$('#party').close();location.hash='menu';render();scrollTo(0,0)},
- tog(d){S[d.k]=!S[d.k];save();render();if(S[d.k])d.k==='sound'?sound():buzz(40)},
+ tog(d,e){S[d.k]=!S[d.k];save();e.setAttribute('aria-checked',S[d.k]);if(S[d.k])d.k==='sound'?sound():buzz(40)},
  edit(d){editor(d.t,d.id&&S[d.t].find(x=>x.id===d.id))}, close(){$('#ed').close()},
  eday(d,e){const w=+d.d,on=!edit.days.includes(w);edit.days=on?[...edit.days,w]:edit.days.filter(x=>x!==w);e.setAttribute('aria-pressed',on)},
  candR(d){editor('r',null,d.n)}, candH(d){sort=true;change(()=>S.h.push({id:uid(),name:d.n,min:TIME[d.n]}),`「${d.n}」を追加しました`)},
@@ -384,16 +399,16 @@ const A={
  sort(){sort=!sort;render()}, mv(d){const i=+d.i,j=i+ +d.d;change(()=>{[S.h[i],S.h[j]]=[S.h[j],S.h[i]]})},
  mday(d){mealDay=+d.d;render()},
  mclr(d){delete draft[mealDay+d.t];change(()=>{if(S.m[mealDay])delete S.m[mealDay][d.t]},`${W[mealDay]}曜日の${TYPE[d.t]}をクリアしました`)}};
-document.addEventListener('click',e=>{if(S.sound)try{wake()}catch(x){}const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b.dataset,b);else if(e.target===$('#ed'))$('#ed').close()});
+document.addEventListener('click',e=>{if(S.sound)try{wake()}catch(x){}const b=e.target.closest('[data-a]');if(b&&!b.disabled)A[b.dataset.a](b.dataset,b);else if(e.target===$('#ed')){const r=e.target.getBoundingClientRect();if(e.clientY<r.top||e.clientX<r.left||e.clientX>r.right)e.target.close()}});
 /* 保存前の入力は曜日を切り替えても残す */
 const read=f=>Object.fromEntries([...f.querySelectorAll('[data-k]')].map(i=>[i.dataset.k,i.value.trim()]).filter(x=>x[1]));
 document.addEventListener('input',e=>{const f=e.target.closest('[data-f=meal]');if(f){draft[mealDay+f.dataset.t]=read(f);$('#dr-'+f.dataset.t).hidden=false}});
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;
  if(f.dataset.f==='meal'){const t=f.dataset.t;delete draft[mealDay+t];(S.m[mealDay]??={})[t]=read(f);undo=null;if(save())toast(`${W[mealDay]}曜日の${TYPE[t]}を保存しました`);render();return}
  const name=$('#en').value.trim(),{t,id,days}=edit,em=$('#em'),min=em.value===''&&!em.validity.badInput?undefined:Number(em.value);
- if(!name){$('.err').textContent='名前を入れてください。';$('#en').focus();return}
- if(t==='r'&&!days.length){$('.err').textContent='する曜日を1つ以上選んでください。';return}
- if(min!==undefined&&!(Number.isInteger(min)&&min>=1&&min<=180)){$('.err').textContent='時間は1〜180の整数で入れてください。';em.focus();return}
+ if(!name){$('.err').textContent='名前を入れてください。';$('#en').focus();shake($('#en'));return}
+ if(t==='r'&&!days.length){$('.err').textContent='する曜日を1つ以上選んでください。';shake($('#ed .days'));return}
+ if(min!==undefined&&!(Number.isInteger(min)&&min>=1&&min<=180)){$('.err').textContent='時間は1〜180の整数で入れてください。';em.focus();shake(em);return}
  $('#ed').close();const o=S[t].find(x=>x.id===id);if(t==='h')sort=true;
  change(()=>{if(o){o.name=name;o.min=min;if(t==='r')o.days=days}else S[t].push(t==='r'?{id:uid(),name,days,min}:{id:uid(),name,min})},`「${name}」を${o?'保存':'追加'}しました`)});
 $('#party').addEventListener('cancel',e=>{e.preventDefault();A.endParty($('#party [data-a]').dataset)});
